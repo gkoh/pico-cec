@@ -1,6 +1,7 @@
 #ifndef CEC_CONFIG_H
 #define CEC_CONFIG_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifndef CEC_OSD_NAME
@@ -38,6 +39,9 @@ typedef struct {
 
   /** CEC physical address. */
   uint16_t physical_address;
+
+  /** State of status LED */
+  bool led_enabled;
 
   /** CEC logical address. */
   uint8_t logical_address;
