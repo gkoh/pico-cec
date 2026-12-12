@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -65,7 +66,36 @@ typedef struct __attribute__((packed)) {
 } cec_config_nvs_v2_t;
 
 /**
- * CEC configuration block NVS representation (current, v3).
+ * CEC configuration block NVS representation (version 3)
+ *
+ * Structure is packed to ensure checksum correctness.
+ * Do not modify to ensure non-volatile storage compatibility.
+ */
+typedef struct __attribute__((packed)) {
+  /** DDC EDID delay in milliseconds. */
+  uint32_t edid_delay_ms;
+
+  /** CEC physical address. */
+  uint16_t physical_address;
+
+  /** CEC logical address (unused). */
+  uint8_t logical_address;
+
+  /** CEC device type (unused). */
+  uint8_t device_type;
+
+  /** Keymap. */
+  cec_config_keymap_t keymap_type;
+
+  /** CEC OSD name. */
+  char osd_name[CEC_OSD_NAME_MAX_LEN + 1];
+
+  /** User Control key mapping table. */
+  uint8_t keymap[UINT8_MAX];
+} cec_config_nvs_v3_t;
+
+/**
+ * CEC configuration block NVS representation (current, v4).
  *
  * Structure is packed to ensure checksum correctness.
  */
@@ -75,6 +105,9 @@ typedef struct __attribute__((packed)) {
 
   /** CEC physical address. */
   uint16_t physical_address;
+
+  /** State of status LED */
+  bool led_enabled;
 
   /** CEC logical address (unused). */
   uint8_t logical_address;
@@ -117,9 +150,12 @@ extern uint32_t __CEC_NVS_LEN[];
 
 #define CEC_NVS_LEN ((uint32_t)(&__CEC_NVS_LEN))
 
-const uint8_t CEC_CONFIG_VERSION_01 = 0x01;
-const uint8_t CEC_CONFIG_VERSION_02 = 0x02;
-const uint8_t CEC_CONFIG_VERSION = 0x03;
+typedef enum {
+  CEC_CONFIG_VERSION_01 = 0x01,
+  CEC_CONFIG_VERSION_02 = 0x02,
+  CEC_CONFIG_VERSION_03 = 0x03,
+  CEC_CONFIG_VERSION = 0x04,
+} cec_config_version_t;
 const size_t CEC_CONFIG_SIZE = sizeof(cec_config_t);
 
 static uint32_t nvs_get_flash_address(void) {
@@ -168,6 +204,34 @@ static bool migrate_v2(const pico_cec_nvs_t *nvs, cec_config_t *config) {
 }
 
 /**
+ * Migrate v3 config to current config.
+ */
+static bool migrate_v3(const pico_cec_nvs_t *nvs, cec_config_t *config) {
+  if (crc32((unsigned char *)&nvs->config, sizeof(cec_config_nvs_v3_t)) == nvs->config_crc) {
+    cec_config_nvs_v3_t *configv3 = (cec_config_nvs_v3_t *)&nvs->config;
+    // deserialise and migrate
+    config->edid_delay_ms = configv3->edid_delay_ms;
+    config->physical_address = configv3->physical_address;
+    config->logical_address = configv3->logical_address;
+    config->device_type = configv3->device_type;
+    // hack to support previous unused setting
+    if (config->device_type == CEC_CONFIG_DEVICE_TYPE_TV) {
+      config->device_type = CEC_CONFIG_DEVICE_TYPE_PLAYBACK;
+    }
+    config->keymap_type = configv3->keymap_type;
+    for (uint8_t n = 0; n < UINT8_MAX; n++) {
+      config->keymap[n].key = configv3->keymap[n];
+    }
+    memcpy(config->osd_name, configv3->osd_name, sizeof(configv3->osd_name));
+
+    // led_enabled is new in v4, keep the default
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Load current config.
  */
 static bool load_config(pico_cec_nvs_t *nvs, cec_config_t *config) {
@@ -175,6 +239,7 @@ static bool load_config(pico_cec_nvs_t *nvs, cec_config_t *config) {
     // deserialise
     config->edid_delay_ms = nvs->config.edid_delay_ms;
     config->physical_address = nvs->config.physical_address;
+    config->led_enabled = nvs->config.led_enabled;
     config->logical_address = nvs->config.logical_address;
     config->device_type = nvs->config.device_type;
     // hack to support previous unused setting
@@ -208,6 +273,8 @@ bool nvs_read_config(cec_config_t *config) {
       success = migrate_v1(cec_nvs, config);
     } else if (cec_nvs->header.version == CEC_CONFIG_VERSION_02) {
       success = migrate_v2(cec_nvs, config);
+    } else if (cec_nvs->header.version == CEC_CONFIG_VERSION_03) {
+      success = migrate_v3(cec_nvs, config);
     } else if (cec_nvs->header.version == CEC_CONFIG_VERSION) {
       success = load_config(cec_nvs, config);
     }
@@ -257,6 +324,7 @@ bool nvs_save_config(const cec_config_t *config) {
   // serialise and checksum config
   cec_nvs.config.edid_delay_ms = config->edid_delay_ms;
   cec_nvs.config.physical_address = config->physical_address;
+  cec_nvs.config.led_enabled = config->led_enabled;
   cec_nvs.config.logical_address = config->logical_address;
   cec_nvs.config.device_type = config->device_type;
   cec_nvs.config.keymap_type = config->keymap_type;

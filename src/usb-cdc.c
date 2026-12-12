@@ -107,6 +107,10 @@ static void print_physical_address(uint16_t address) {
   cdc_printfln("%-17s: 0x%04x", "Physical address", address);
 }
 
+static void print_led_enabled(bool enabled) {
+  cdc_printfln("%-17s: %s", "LED", enabled ? "on" : "off");
+}
+
 static void print_logical_address(uint8_t address) {
   cdc_printfln("%-17s: 0x%02x", "Logical address", address);
 }
@@ -121,6 +125,7 @@ static int show_config(cec_config_t *config) {
 
   print_edid_delay(config->edid_delay_ms);
   print_physical_address(config->physical_address);
+  print_led_enabled(config->led_enabled);
   print_logical_address(config->logical_address);
   const char *type = "unknown";
   switch ((cec_config_device_type_t)config->device_type) {
@@ -292,6 +297,23 @@ static int exec_set(void *arg, int argc, const char **argv) {
           cdc_printfln("Error parsing physical address");
           return -1;
         }
+      } else if (strcmp(argv[2], "led") == 0) {
+        bool valid = false;
+        if (strcmp(argv[3], "on") == 0) {
+          config.led_enabled = true;
+          valid = true;
+        } else if (strcmp(argv[3], "off") == 0) {
+          config.led_enabled = false;
+          valid = true;
+        }
+
+        if (valid) {
+          print_led_enabled(config.led_enabled);
+          return 0;
+        } else {
+          cdc_printfln("Error: led takes on/off argument");
+          return -1;
+        }
       } else if (strcmp(argv[2], "logical_address") == 0) {
         if (sscanf(argv[3], "%hhx", &config.logical_address) == 1) {
           config.logical_address &= 0x0f;  // valid is 00 to 0f
@@ -415,7 +437,9 @@ static const tclie_cmd_t cmds[] = {
     {"save", exec_save, "Save configuration.", "save"},
     {"send", exec_send, "Send a CEC opcode.", "send <addr> <opcode> ..."},
     {"set", exec_set, "Set configuration parameters.",
-     "set {(config {(edid_delay_ms <value>)|(logical_address <value>)|(physical_address <value>)|"
+
+     "set {(config {(edid_delay_ms <value>)|(led {on|off})|(logical_address "
+     "<value>)|(physical_address <value>)|"
      "(device_type {playback|recording})|(osd_name <value>)})|(keymap {kodi|mister|(custom <cec> "
      "<hid>)})}"},
     {"show", exec_show, "Show information.",

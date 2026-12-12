@@ -71,10 +71,11 @@ $ cmake -S . -B build -DPICO_BOARD=seeed_xiao_rp2040 && cmake --build build
 Switching boards requires a clean build directory (`rm -rf build`).
 
 ### Customising the Build
-The CMake project supports three options:
+The CMake project supports four options:
 * PICO_BOARD: specify variant of Pico board, defaults to Seeed XIAO RP2350 (potential values [here](https://github.com/raspberrypi/pico-sdk/tree/master/src/boards/include/boards))
 * CEC_PIN: specify GPIO pin for HDMI CEC, defaults to GPIO3
 * CEC_OSD_NAME: specify the OSD string for HDMI input Pico-CEC is controlling, defaults to "Pico-CEC"
+* CEC_LED_DEFAULT_STATE: specify default state of the status LED, defaults to True (LED on)
 Example invocation to specify:
 * use Raspberry Pi Pico development board
 * use GPIO pin 11
@@ -104,8 +105,11 @@ The RGB LED provides basic functional diagnosis:
 * green flash: CEC user button pressed
 * red: crash
 
-If there are no lights, something is very wrong.
+If there are no lights, something is very wrong (or you disabled the led).
 If this occurs, please consider raising an issue.
+
+The LED can be disabled via the build option `CEC_LED_DEFAULT_STATE=False`, or
+at run time via the command line interface via `set config led off`.
 
 # Real World Usage
 This is currently working with:

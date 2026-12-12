@@ -37,6 +37,16 @@ static const uint8_t default_logical_addr = 0x0f;
 static const uint8_t default_device_type = CEC_CONFIG_DEVICE_TYPE_PLAYBACK;
 
 /**
+ * Default state of the status LED.
+ *
+ * A non-zero value enables the status LED by default, set from the CMake
+ * build option CEC_LED_DEFAULT_STATE.
+ */
+#ifndef CEC_LED_DEFAULT_STATE
+#define CEC_LED_DEFAULT_STATE 1
+#endif
+
+/**
  * Default (Kodi) key mapping from CEC user control to HID keyboard entry.
  */
 static const uint8_t default_kodi_user_keymap[UINT8_MAX] = {
@@ -105,6 +115,7 @@ void cec_config_set_default(cec_config_t *config) {
   }
   config->edid_delay_ms = default_edid_delay_ms;
   config->physical_address = default_physical_addr;
+  config->led_enabled = CEC_LED_DEFAULT_STATE;
   config->logical_address = default_logical_addr;
   config->device_type = default_device_type;
   config->osd_name[0] = '\0';
