@@ -411,15 +411,15 @@ static int exec_send(void *arg, int argc, const char **argv) {
 
 static const tclie_cmd_t cmds[] = {
     {"debug", exec_debug, "Control debug output.", "debug {on|off}"},
-    {"query", exec_query, "Query information.", "query {edid}"},
+    {"query", exec_query, "Query information.", "query edid"},
     {"save", exec_save, "Save configuration.", "save"},
-    {"send", exec_send, "Send a CEC opcode.",
-     "send <addr> <opcode> [<operand>] [<operand>] [<operand>]"},
+    {"send", exec_send, "Send a CEC opcode.", "send <addr> <opcode> ..."},
     {"set", exec_set, "Set configuration parameters.",
-     "set {(config (edid_delay_ms|logical_address|physical_address|osd_name <value>)|(device_type "
-     "{playback|recording}))|(keymap ({kodi|mister}|(custom <cec> <hid>)))}"},
+     "set {(config {(edid_delay_ms <value>)|(logical_address <value>)|(physical_address <value>)|"
+     "(device_type {playback|recording})|(osd_name <value>)})|(keymap {kodi|mister|(custom <cec> "
+     "<hid>)})}"},
     {"show", exec_show, "Show information.",
-     "show {cec|config|keymap|nvs|(stats {cec|cpu|tasks})|version}"},
+     "show {cec|config|keymap|nvs|version|(stats {cec|cpu|tasks})}"},
     {"reboot", exec_reboot, "Reboot system.", "reboot [bootsel]"},
 };
 
