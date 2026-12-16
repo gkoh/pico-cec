@@ -122,7 +122,7 @@ typedef struct __attribute__((packed)) {
   char osd_name[CEC_OSD_NAME_MAX_LEN + 1];
 
   /** User Control key mapping table. */
-  uint8_t keymap[UINT8_MAX];
+  uint8_t keymap[CEC_USER_CONTROL_COUNT];
 } cec_config_nvs_t;
 
 /**
@@ -247,7 +247,7 @@ static bool load_config(pico_cec_nvs_t *nvs, cec_config_t *config) {
       config->device_type = CEC_CONFIG_DEVICE_TYPE_PLAYBACK;
     }
     config->keymap_type = nvs->config.keymap_type;
-    for (uint8_t n = 0; n < UINT8_MAX; n++) {
+    for (size_t n = 0; n < CEC_USER_CONTROL_COUNT; n++) {
       config->keymap[n].key = nvs->config.keymap[n];
     }
     memcpy(config->osd_name, nvs->config.osd_name, sizeof(nvs->config.osd_name));
@@ -329,7 +329,7 @@ bool nvs_save_config(const cec_config_t *config) {
   cec_nvs.config.device_type = config->device_type;
   cec_nvs.config.keymap_type = config->keymap_type;
 
-  for (unsigned int n = 0; n < UINT8_MAX; n++) {
+  for (size_t n = 0; n < CEC_USER_CONTROL_COUNT; n++) {
     cec_nvs.config.keymap[n] = config->keymap[n].key;
   }
 

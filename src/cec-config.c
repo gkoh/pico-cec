@@ -49,7 +49,7 @@ static const uint8_t default_device_type = CEC_CONFIG_DEVICE_TYPE_PLAYBACK;
 /**
  * Default (Kodi) key mapping from CEC user control to HID keyboard entry.
  */
-static const uint8_t default_kodi_user_keymap[UINT8_MAX] = {
+static const uint8_t default_kodi_user_keymap[CEC_USER_CONTROL_COUNT] = {
     [CEC_USER_SELECT] = HID_KEY_ENTER,
     [CEC_USER_UP] = HID_KEY_ARROW_UP,
     [CEC_USER_DOWN] = HID_KEY_ARROW_DOWN,
@@ -82,7 +82,7 @@ static const uint8_t default_kodi_user_keymap[UINT8_MAX] = {
 /**
  * Key mapping for MiSTer integration, from LaserBearIndustries.
  */
-static const uint8_t default_mister_user_keymap[UINT8_MAX] = {
+static const uint8_t default_mister_user_keymap[CEC_USER_CONTROL_COUNT] = {
     [CEC_USER_SELECT] = HID_KEY_ENTER,
     [CEC_USER_UP] = HID_KEY_ARROW_UP,
     [CEC_USER_DOWN] = HID_KEY_ARROW_DOWN,
@@ -149,7 +149,7 @@ void cec_config_set_keymap(cec_config_t *config) {
   }
 
   // set only the keys, keynames are finalised in cec_config_complete()
-  for (unsigned int i = 0; i < UINT8_MAX; i++) {
+  for (size_t i = 0; i < CEC_USER_CONTROL_COUNT; i++) {
     config->keymap[i].key = default_keymap[i];
   }
 }
@@ -161,7 +161,7 @@ void cec_config_set_user_keymap(cec_config_t *config, uint8_t cec, uint8_t hid) 
 }
 
 void cec_config_complete(cec_config_t *config) {
-  for (uint8_t i = 0; i < UINT8_MAX; i++) {
+  for (size_t i = 0; i < CEC_USER_CONTROL_COUNT; i++) {
     if (config->keymap[i].key != 0x00) {
       const char *name = cec_user_control_name[i];
       config->keymap[i].name = name;

@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "cec-user.h"
+
 #ifndef CEC_OSD_NAME
 #define CEC_OSD_NAME "Pico-CEC"
 #endif
@@ -56,7 +58,7 @@ typedef struct {
   char osd_name[CEC_OSD_NAME_MAX_LEN + 1];
 
   /** User Control key mapping table. */
-  command_t keymap[UINT8_MAX];
+  command_t keymap[CEC_USER_CONTROL_COUNT];
 } cec_config_t;
 
 void cec_config_set_keymap(cec_config_t *config);

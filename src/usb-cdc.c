@@ -226,7 +226,7 @@ static int exec_show(void *arg, int argc, const char **argv) {
     if (strcmp(argv[1], "config") == 0) {
       return show_config(&config);
     } else if (strcmp(argv[1], "keymap") == 0) {
-      for (uint8_t n = 0; n < UINT8_MAX; n++) {
+      for (size_t n = 0; n < CEC_USER_CONTROL_COUNT; n++) {
         if (config.keymap[n].name != NULL) {
           cdc_printfln(" 0x%02x : %02u : %s", n, config.keymap[n].key, config.keymap[n].name);
         }

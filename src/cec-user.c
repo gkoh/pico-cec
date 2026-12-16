@@ -10,7 +10,7 @@
  *
  * @note Incomplete, add as required.
  */
-const char *cec_user_control_name[UINT8_MAX] = {
+const char *cec_user_control_name[CEC_USER_CONTROL_COUNT] = {
     [CEC_USER_SELECT] = "Select",
     [CEC_USER_UP] = "Up",
     [CEC_USER_DOWN] = "Down",
