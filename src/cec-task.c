@@ -13,7 +13,6 @@
 #include "cec-log.h"
 #include "cec-task.h"
 #include "ddc.h"
-#include "nvs.h"
 
 /* Intercept HDMI CEC commands, convert to a keypress and send to HID task
  * handler.
@@ -25,9 +24,6 @@
  */
 
 #define CEC_MSG_QUEUE_LENGTH (8)
-
-/** The running CEC configuration. */
-static cec_config_t config = {0x0};
 
 // HDMI logical addresses
 // 2 dimensional array of valid logical addresses for playback and recording
@@ -131,7 +127,7 @@ static void system_audio_mode_status(uint8_t initiator,
 }
 
 static void set_osd_name(uint8_t initiator, uint8_t destination) {
-  uint8_t name_len = strnlen(config.osd_name, CEC_OSD_NAME_MAX_LEN);
+  uint8_t name_len = strnlen(cec_config_get()->osd_name, CEC_OSD_NAME_MAX_LEN);
 
   cec_message_t message = {
       .header = HEADER0(initiator, destination),
@@ -139,7 +135,7 @@ static void set_osd_name(uint8_t initiator, uint8_t destination) {
       .len = 2 + name_len,
   };
 
-  memcpy(message.operand, config.osd_name, name_len);
+  memcpy(message.operand, cec_config_get()->osd_name, name_len);
 
   cec_frame_send(&message);
 }
@@ -222,7 +218,7 @@ static void menu_status(uint8_t initiator, uint8_t destination, bool menu_state)
   cec_frame_send(&message);
 }
 
-static uint8_t allocate_logical_address(cec_config_t *config) {
+static uint8_t allocate_logical_address(const cec_config_t *config) {
   if (config->logical_address != 0x00 && config->logical_address != 0x0f) {
     return config->logical_address;
   }
@@ -260,19 +256,16 @@ void cec_task(void *param) {
   /* Menu state. */
   bool menu_state = false;
 
-  // load configuration
-  nvs_load_config(&config);
-
   cec_tx_queue = xQueueCreateStatic(CEC_TX_QUEUE_LEN, sizeof(cec_message_t), cec_tx_queue_storage,
                                     &cec_tx_queue_buf);
 
   // pause for EDID to settle
-  vTaskDelay(pdMS_TO_TICKS(config.edid_delay_ms));
+  vTaskDelay(pdMS_TO_TICKS(cec_config_get()->edid_delay_ms));
 
   cec_frame_init();
 
-  paddr = get_physical_address(&config);
-  laddr = allocate_logical_address(&config);
+  paddr = get_physical_address(cec_config_get());
+  laddr = allocate_logical_address(cec_config_get());
 
   while (true) {
     cec_message_t msg = {0x0};
@@ -325,8 +318,8 @@ void cec_task(void *param) {
           break;
         case CEC_ID_ROUTING_CHANGE:
           active_addr = (msg.operand[2] << 8) | msg.operand[3];
-          paddr = get_physical_address(&config);
-          laddr = allocate_logical_address(&config);
+          paddr = get_physical_address(cec_config_get());
+          laddr = allocate_logical_address(cec_config_get());
           if (paddr == active_addr) {
             image_view_on(laddr, 0x00);
             active_source(laddr, paddr);
@@ -340,10 +333,10 @@ void cec_task(void *param) {
         case CEC_ID_REPORT_PHYSICAL_ADDRESS:
           // On broadcast receive, do the same
           if ((initiator == 0x00) && (destination == 0x0f)) {
-            paddr = get_physical_address(&config);
-            laddr = allocate_logical_address(&config);
+            paddr = get_physical_address(cec_config_get());
+            laddr = allocate_logical_address(cec_config_get());
             if (paddr != 0x0000) {
-              report_physical_address(laddr, 0x0f, paddr, config.device_type);
+              report_physical_address(laddr, 0x0f, paddr, cec_config_get()->device_type);
             }
           }
           break;
@@ -424,12 +417,12 @@ void cec_task(void *param) {
           break;
         case CEC_ID_GIVE_PHYSICAL_ADDRESS:
           if (destination == laddr && paddr != 0x0000)
-            report_physical_address(laddr, 0x0f, paddr, config.device_type);
+            report_physical_address(laddr, 0x0f, paddr, cec_config_get()->device_type);
           break;
         case CEC_ID_USER_CONTROL_PRESSED:
           if (destination == laddr) {
             blink_set(BLINK_STATE_GREEN_ON);
-            command_t command = config.keymap[msg.operand[0]];
+            command_t command = cec_config_get()->keymap[msg.operand[0]];
             if (command.name != NULL) {
               xQueueSend(*q, &command.key, pdMS_TO_TICKS(10));
             }

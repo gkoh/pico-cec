@@ -1,8 +1,21 @@
+#include <string.h>
+
+#include "FreeRTOS.h"
+#include "task.h"
+
 #include "class/hid/hid.h"
 #include "tusb.h"
 
 #include "cec-config.h"
 #include "cec-user.h"
+#include "nvs.h"
+
+#if configNUMBER_OF_CORES != 1
+#error "Global configuration access is not SMP safe."
+#endif
+
+/** Global configuration singleton, only written by cec_config_commit(). */
+static cec_config_t global_cfg = {0x0};
 
 /**
  * Default EDID probe delay in milliseconds.
@@ -157,14 +170,39 @@ void cec_config_set_keymap(cec_config_t *config) {
 void cec_config_set_user_keymap(cec_config_t *config, uint8_t cec, uint8_t hid) {
   config->keymap_type = CEC_CONFIG_KEYMAP_CUSTOM;
   config->keymap[cec].key = hid;
-  config->keymap[cec].name = cec_user_control_name[cec];
+  config->keymap[cec].name = (hid != 0x00) ? cec_user_control_name[cec] : NULL;
 }
 
 void cec_config_complete(cec_config_t *config) {
   for (size_t i = 0; i < CEC_USER_CONTROL_COUNT; i++) {
-    if (config->keymap[i].key != 0x00) {
-      const char *name = cec_user_control_name[i];
-      config->keymap[i].name = name;
-    }
+    // Clear stale names of unmapped keys, e.g. after switching keymaps.
+    config->keymap[i].name = (config->keymap[i].key != 0x00) ? cec_user_control_name[i] : NULL;
   }
+}
+
+void cec_config_init(void) {
+  nvs_load_config(&global_cfg);
+}
+
+/**
+ * Read-only, lock-free access to the global configuration.
+ *
+ * Reading through the returned const pointer is race free because:
+ *  - cec_config_commit() is the sole writer, running in the CDC task at the
+ *    lowest priority (below every reader). It only runs while all readers
+ *    are blocked, so it never preempts a reader mid multi-word read.
+ *  - It suspends the scheduler around the memcpy, so no reader starts a read
+ *    until the whole config is replaced.
+ *  - No ISR reads the config, so scheduler suspend is enough.
+ *  - Single core only: other SMP readers could see a partial write.
+ */
+const cec_config_t *cec_config_get(void) {
+  return &global_cfg;
+}
+
+void cec_config_commit(const cec_config_t *config) {
+  // No ISR reads the configuration, so suspending the scheduler is enough.
+  vTaskSuspendAll();
+  memcpy(&global_cfg, config, sizeof(global_cfg));
+  (void)xTaskResumeAll();
 }

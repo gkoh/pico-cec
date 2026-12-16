@@ -8,9 +8,11 @@
 #include "pico-cec/config.h"
 
 #include "blink.h"
+#include "cec-config.h"
 #include "cec-frame.h"
 #include "cec-log.h"
 #include "cec-task.h"
+
 #include "usb-cdc.h"
 #include "usb_hid.h"
 #include "ws2812.h"
@@ -34,6 +36,9 @@ int main() {
   static TaskHandle_t xUSBTask;
   static TaskHandle_t xHIDTask;
   static TaskHandle_t xCDCTask;
+
+  // Initializes global config, always call before all other init tasks
+  cec_config_init();
 
   blink_init();
 

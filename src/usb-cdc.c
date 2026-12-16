@@ -9,6 +9,7 @@
 #include "pico-cec/config.h"
 #include "pico-cec/util.h"
 
+#include "cec-config.h"
 #include "cec-frame.h"
 #include "cec-log.h"
 #include "cec-task.h"
@@ -19,10 +20,19 @@
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
-// Copy of configuration
+static tclie_t tclie;
+
+// Working copy of the configuration, mutated by CLI commands only.
 static cec_config_t config = {0x0};
 
-static tclie_t tclie;
+static void print_reboot_required(void) {
+  cdc_printfln("Note: 'save' and 'reboot' to apply this setting.");
+}
+
+static void config_commit(void) {
+  cec_config_complete(&config);
+  cec_config_commit(&config);
+}
 
 /** Print string to CDC output. */
 static void print(const char *str) {
@@ -282,20 +292,28 @@ static int exec_save(void *arg, int argc, const char **argv) {
   return r ? 0 : -1;
 }
 
-static int exec_set(void *arg, int argc, const char **argv) {
+typedef enum {
+  EXEC_SET_ERROR = -1,
+  EXEC_SET_OK = 0,
+  EXEC_SET_OK_REBOOT,
+} exec_set_status_t;
+
+static exec_set_status_t exec_set_impl(void *arg, int argc, const char **argv) {
   if (argc == 4) {
     if (strcmp(argv[1], "config") == 0) {
       if (strcmp(argv[2], "edid_delay_ms") == 0) {
         config.edid_delay_ms = atoi(argv[3]);
         print_edid_delay(config.edid_delay_ms);
-        return 0;
+        return EXEC_SET_OK_REBOOT;
       } else if (strcmp(argv[2], "physical_address") == 0) {
-        if (sscanf(argv[3], "%4hx", &config.physical_address) == 1) {
+        uint16_t physical_address;
+        if (sscanf(argv[3], "%4hx", &physical_address) == 1) {
+          config.physical_address = physical_address;
           print_physical_address(config.physical_address);
-          return 0;
+          return EXEC_SET_OK_REBOOT;
         } else {
           cdc_printfln("Error parsing physical address");
-          return -1;
+          return EXEC_SET_ERROR;
         }
       } else if (strcmp(argv[2], "led") == 0) {
         bool valid = false;
@@ -309,47 +327,49 @@ static int exec_set(void *arg, int argc, const char **argv) {
 
         if (valid) {
           print_led_enabled(config.led_enabled);
-          return 0;
+          return EXEC_SET_OK;
         } else {
           cdc_printfln("Error: led takes on/off argument");
-          return -1;
+          return EXEC_SET_ERROR;
         }
       } else if (strcmp(argv[2], "logical_address") == 0) {
-        if (sscanf(argv[3], "%hhx", &config.logical_address) == 1) {
-          config.logical_address &= 0x0f;  // valid is 00 to 0f
+        uint8_t logical_address;
+        if (sscanf(argv[3], "%hhx", &logical_address) == 1) {
+          logical_address &= 0x0f;  // valid is 00 to 0f
+          config.logical_address = logical_address;
           print_logical_address(config.logical_address);
-          return 0;
+          return EXEC_SET_OK_REBOOT;
         } else {
           cdc_printfln("Error parsing logical address");
-          return -1;
+          return EXEC_SET_ERROR;
         }
       } else if (strcmp(argv[2], "device_type") == 0) {
         if (strcmp(argv[3], "playback") == 0) {
           config.device_type = CEC_CONFIG_DEVICE_TYPE_PLAYBACK;
-          return 0;
+          return EXEC_SET_OK_REBOOT;
         } else if (strcmp(argv[3], "recording") == 0) {
           config.device_type = CEC_CONFIG_DEVICE_TYPE_RECORDING;
-          return 0;
+          return EXEC_SET_OK_REBOOT;
         } else {
           cdc_printfln("Unknown device type \'%s\'", argv[3]);
-          return -1;
+          return EXEC_SET_ERROR;
         }
       } else if (strcmp(argv[2], "osd_name") == 0) {
         if (strlen(argv[3]) > CEC_OSD_NAME_MAX_LEN) {
           cdc_printfln("OSD name too long (max %d characters)", CEC_OSD_NAME_MAX_LEN);
-          return -1;
+          return EXEC_SET_ERROR;
         }
         for (size_t i = 0; argv[3][i] != '\0'; i++) {
           if (!isprint((unsigned char)argv[3][i])) {
             cdc_printfln("OSD name contains non-printable characters");
-            return -1;
+            return EXEC_SET_ERROR;
           }
         }
         size_t len = strlen(argv[3]);
         memcpy(config.osd_name, argv[3], len);
         config.osd_name[len] = '\0';
         print_osd_name(config.osd_name);
-        return 0;
+        return EXEC_SET_OK;
       }
     }
   } else if (argc >= 3) {
@@ -358,11 +378,11 @@ static int exec_set(void *arg, int argc, const char **argv) {
       if (strcmp(param, "kodi") == 0) {
         config.keymap_type = CEC_CONFIG_KEYMAP_KODI;
         cec_config_set_keymap(&config);
-        return 0;
+        return EXEC_SET_OK;
       } else if (strcmp(param, "mister") == 0) {
         config.keymap_type = CEC_CONFIG_KEYMAP_MISTER;
         cec_config_set_keymap(&config);
-        return 0;
+        return EXEC_SET_OK;
       } else if (strcmp(param, "custom") == 0) {
         if (argc == 5) {
           const char *cec_str = argv[3];
@@ -372,29 +392,41 @@ static int exec_set(void *arg, int argc, const char **argv) {
           int n = sscanf(cec_str, "%x", &cec_in);
           if ((n != 1) || (cec_in > UINT8_MAX)) {
             cdc_printfln("Error parsing custom keymap CEC code");
-            return -1;
+            return EXEC_SET_ERROR;
           }
           n = sscanf(hid_str, "%x", &hid_in);
           if ((n != 1) || (hid_in > UINT8_MAX)) {
             cdc_printfln("Error parsing custom keymap HID code");
-            return -1;
+            return EXEC_SET_ERROR;
           }
 
           if ((cec_in <= UINT8_MAX) && (hid_in <= UINT8_MAX)) {
             cec_config_set_user_keymap(&config, (uint8_t)cec_in, (uint8_t)hid_in);
+            return EXEC_SET_OK;
           }
         } else {
           cdc_printfln("Error parsing custom keymap");
-          return -1;
+          return EXEC_SET_ERROR;
         }
       } else {
         cdc_printfln("Unknown keymap '%s'", argv[2]);
-        return -1;
+        return EXEC_SET_ERROR;
       }
     }
   }
 
-  return -1;
+  return EXEC_SET_ERROR;
+}
+
+static int exec_set(void *arg, int argc, const char **argv) {
+  exec_set_status_t ret = exec_set_impl(arg, argc, argv);
+
+  if (ret >= EXEC_SET_OK)
+    config_commit();
+  if (ret == EXEC_SET_OK_REBOOT)
+    print_reboot_required();
+
+  return ret == EXEC_SET_ERROR ? -1 : 0;
 }
 
 static int exec_send(void *arg, int argc, const char **argv) {
@@ -450,7 +482,7 @@ static const tclie_cmd_t cmds[] = {
 void cdc_task(void *params) {
   (void)params;
 
-  nvs_load_config(&config);
+  memcpy(&config, cec_config_get(), sizeof(config));
 
   tclie_init(&tclie, tcli_print, NULL);
   tclie_reg_cmds(&tclie, cmds, ARRAY_SIZE(cmds));

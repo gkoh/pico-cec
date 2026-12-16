@@ -2,13 +2,10 @@
 #include "pico/stdlib.h"
 
 #include "blink.h"
-#include "nvs.h"
+#include "cec-config.h"
 #include "ws2812.h"
 
 TaskHandle_t xBlinkTask;
-
-// Copy of configuration
-static cec_config_t config = {0x0};
 
 static void heartbeat_led_put(bool state) {
 #ifdef PICO_DEFAULT_LED_PIN
@@ -23,8 +20,6 @@ static void blink_led_off(void) {
 }
 
 void blink_init(void) {
-  nvs_load_config(&config);
-
 #ifdef PICO_DEFAULT_WS2812_POWER_PIN
   gpio_init(PICO_DEFAULT_WS2812_POWER_PIN);
   gpio_set_dir(PICO_DEFAULT_WS2812_POWER_PIN, GPIO_OUT);
@@ -41,14 +36,14 @@ void blink_init(void) {
   gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 #endif
 
-  if (!config.led_enabled)
+  if (!cec_config_get()->led_enabled)
     blink_led_off();
   else
     ws2812_put_rgb(0, 0x78, 0);  // RGB = solid green on boot
 }
 
 void blink_set(blink_state_t state) {
-  if (!config.led_enabled)
+  if (!cec_config_get()->led_enabled)
     return;
 
   switch (state) {
@@ -81,7 +76,7 @@ void blink_task(void *param) {
       rgb_state = new_rgb;
     }
 
-    if (!config.led_enabled) {
+    if (!cec_config_get()->led_enabled) {
       blink_led_off();
       goto done;
     }
