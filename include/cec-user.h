@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+/** Number of CEC user control codes 0x00-0xFF = 256 elements. */
+#define CEC_USER_CONTROL_COUNT (UINT8_MAX + 1)
+
 /**
  * CEC user command codes.
  *
@@ -49,6 +52,6 @@ typedef enum {
 } cec_user_t;
 
 /** Mapping from CEC user code to human readable string. */
-extern const char *cec_user_control_name[UINT8_MAX];
+extern const char *cec_user_control_name[CEC_USER_CONTROL_COUNT];
 
 #endif
