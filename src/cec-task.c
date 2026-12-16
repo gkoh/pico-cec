@@ -40,7 +40,7 @@ static const uint8_t laddress[NUM_TYPES][NUM_LADDRESS] = {
 };
 
 /* Active state. */
-static uint16_t active_addr = 0x0000;
+static uint16_t active_addr = CEC_PADDR_UNKNOWN;
 
 /* Audio state. */
 static bool audio_status = false;
@@ -191,7 +191,7 @@ static void image_view_on(uint8_t initiator, uint8_t destination) {
 
 static void active_source(uint8_t initiator, uint16_t physical_address) {
   cec_message_t message = {
-      .header = HEADER0(initiator, 0x0f),
+      .header = HEADER0(initiator, CEC_LADDR_BROADCAST),
       .opcode = CEC_ID_ACTIVE_SOURCE,
       .operand = {(physical_address >> 8) & 0x0ff, (physical_address >> 0) & 0x0ff},
       .len = 4,
@@ -230,20 +230,19 @@ typedef struct {
 } cec_addr_config_t;
 
 static cec_addr_config_t addr_cfg = {
-    .paddr = 0x0000,
-    .laddr = 0x0f,
+    .paddr = CEC_PADDR_UNKNOWN,
+    .laddr = CEC_LADDR_UNREGISTERED,
 };
 
 static void addr_cfg_init(const cec_config_t *config) {
-  // 0x0000 is never claimed (reserved for the TV), use it for auto
-  addr_cfg.auto_paddr = (config->physical_address == 0x0000);
+  addr_cfg.auto_paddr = (config->physical_address == CEC_PADDR_UNKNOWN);
   if (!addr_cfg.auto_paddr) {
     addr_cfg.paddr = config->physical_address;
   }
 
-  // Treat 0x00 or 0x0f as auto-allocate
-  addr_cfg.auto_laddr =
-      (config->logical_address == 0x00) || (config->logical_address == 0x0f);
+  // Never claim the TV address, treat it like unregistered as auto-allocate
+  addr_cfg.auto_laddr = (config->logical_address == CEC_LADDR_TV)
+                        || (config->logical_address == CEC_LADDR_UNREGISTERED);
   if (!addr_cfg.auto_laddr) {
     addr_cfg.laddr = config->logical_address;
   }
@@ -324,8 +323,8 @@ void cec_task(void *param) {
         case CEC_ID_TEXT_VIEW_ON:
           break;
         case CEC_ID_STANDBY:
-          if (destination == addr_cfg.laddr || destination == 0x0f) {
-            active_addr = 0x0000;
+          if (destination == addr_cfg.laddr || destination == CEC_LADDR_BROADCAST) {
+            active_addr = CEC_PADDR_UNKNOWN;
             blink_set_blink(BLINK_STATE_BLUE_2HZ);
           }
           break;
@@ -340,7 +339,7 @@ void cec_task(void *param) {
           }
           break;
         case CEC_ID_SET_SYSTEM_AUDIO_MODE:
-          if (destination == addr_cfg.laddr || destination == 0x0f) {
+          if (destination == addr_cfg.laddr || destination == CEC_LADDR_BROADCAST) {
             audio_status = (msg.operand[0] == 1);
           }
           break;
@@ -354,7 +353,7 @@ void cec_task(void *param) {
           active_addr = (msg.operand[2] << 8) | msg.operand[3];
           resolve_addresses();
           if (addr_cfg.paddr == active_addr) {
-            image_view_on(addr_cfg.laddr, 0x00);
+            image_view_on(addr_cfg.laddr, CEC_LADDR_TV);
             active_source(addr_cfg.laddr, addr_cfg.paddr);
             no_active = 0;
           }
@@ -365,10 +364,10 @@ void cec_task(void *param) {
           break;
         case CEC_ID_REPORT_PHYSICAL_ADDRESS:
           // On broadcast receive, do the same
-          if ((initiator == 0x00) && (destination == 0x0f)) {
+          if ((initiator == CEC_LADDR_TV) && (destination == CEC_LADDR_BROADCAST)) {
             resolve_addresses();
-            if (addr_cfg.paddr != 0x0000) {
-              report_physical_address(addr_cfg.laddr, 0x0f, addr_cfg.paddr,
+            if (addr_cfg.paddr != CEC_PADDR_UNKNOWN) {
+              report_physical_address(addr_cfg.laddr, CEC_LADDR_BROADCAST, addr_cfg.paddr,
                                       addr_cfg.device_type);
             }
           }
@@ -376,7 +375,7 @@ void cec_task(void *param) {
         case CEC_ID_REQUEST_ACTIVE_SOURCE:
           no_active++;
           if (addr_cfg.paddr == active_addr || no_active > 2) {
-            image_view_on(addr_cfg.laddr, 0x00);
+            image_view_on(addr_cfg.laddr, CEC_LADDR_TV);
             active_source(addr_cfg.laddr, addr_cfg.paddr);
             no_active = 0;
           }
@@ -384,23 +383,23 @@ void cec_task(void *param) {
         case CEC_ID_SET_STREAM_PATH:
           if (addr_cfg.paddr == ((msg.operand[0] << 8) | msg.operand[1])) {
             active_addr = addr_cfg.paddr;
-            image_view_on(addr_cfg.laddr, 0x00);
+            image_view_on(addr_cfg.laddr, CEC_LADDR_TV);
             active_source(addr_cfg.laddr, addr_cfg.paddr);
             menu_state = true;
-            menu_status(addr_cfg.laddr, 0x00, menu_state);
+            menu_status(addr_cfg.laddr, CEC_LADDR_TV, menu_state);
             no_active = 0;
             blink_set_blink(BLINK_STATE_GREEN_2HZ);
           }
           break;
         case CEC_ID_DEVICE_VENDOR_ID:
           // On broadcast receive, do the same
-          if ((initiator == 0x00) && (destination == 0x0f)) {
-            device_vendor_id(addr_cfg.laddr, 0x0f, 0x0010FA);
+          if ((initiator == CEC_LADDR_TV) && (destination == CEC_LADDR_BROADCAST)) {
+            device_vendor_id(addr_cfg.laddr, CEC_LADDR_BROADCAST, 0x0010FA);
           }
           break;
         case CEC_ID_GIVE_DEVICE_VENDOR_ID:
           if (destination == addr_cfg.laddr)
-            device_vendor_id(addr_cfg.laddr, 0x0f, 0x0010FA);
+            device_vendor_id(addr_cfg.laddr, CEC_LADDR_BROADCAST, 0x0010FA);
           break;
         case CEC_ID_MENU_STATUS:
           break;
@@ -422,12 +421,11 @@ void cec_task(void *param) {
           break;
         case CEC_ID_GIVE_DEVICE_POWER_STATUS:
           if (destination == addr_cfg.laddr)
-            report_power_status(addr_cfg.laddr, initiator,
-                                active_addr != addr_cfg.paddr);
+            report_power_status(addr_cfg.laddr, initiator, active_addr != addr_cfg.paddr);
 #if 0
           /* Hack for Google Chromecast to force it sending V+/V- if no CEC TV is present */
-          if (destination == 0)
-            report_power_status(0, initiator, 0x00);
+          if (destination == CEC_LADDR_TV)
+            report_power_status(CEC_LADDR_TV, initiator, 0x00);
 #endif
           break;
         case CEC_ID_REPORT_POWER_STATUS:
@@ -450,8 +448,8 @@ void cec_task(void *param) {
         case CEC_ID_SET_OSD_NAME:
           break;
         case CEC_ID_GIVE_PHYSICAL_ADDRESS:
-          if (destination == addr_cfg.laddr && addr_cfg.paddr != 0x0000)
-            report_physical_address(addr_cfg.laddr, 0x0f, addr_cfg.paddr,
+          if (destination == addr_cfg.laddr && addr_cfg.paddr != CEC_PADDR_UNKNOWN)
+            report_physical_address(addr_cfg.laddr, CEC_LADDR_BROADCAST, addr_cfg.paddr,
                                     addr_cfg.device_type);
           break;
         case CEC_ID_USER_CONTROL_PRESSED:
@@ -481,8 +479,7 @@ void cec_task(void *param) {
           break;
         default:
           if (destination == addr_cfg.laddr) {
-            cec_feature_abort(addr_cfg.laddr, initiator, msg.opcode,
-                              CEC_ABORT_UNRECOGNIZED);
+            cec_feature_abort(addr_cfg.laddr, initiator, msg.opcode, CEC_ABORT_UNRECOGNIZED);
           }
           break;
       }

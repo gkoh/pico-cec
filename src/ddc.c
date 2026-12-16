@@ -4,6 +4,7 @@
 #include "hardware/i2c.h"
 #include "pico/stdlib.h"
 
+#include "cec-id.h"
 #include "cec-log.h"
 #include "ddc.h"
 
@@ -82,13 +83,13 @@ static int read_edid_block(uint8_t *edid, size_t len) {
 /**
  * Parse a data block and return the physical address if found.
  *
- * Returns 0x0000 if the block is not a vendor specific data block or the
+ * Returns CEC_PADDR_UNKNOWN if the block is not a vendor specific data block or the
  * physical address is not found.
  */
 static uint16_t find_physical_address(uint8_t *block, size_t len) {
   if (len < 4) {
     // Too short for Vendor Specific Data Block
-    return 0x0000;
+    return CEC_PADDR_UNKNOWN;
   }
 
   if (memcmp(&block[1], vsbhdr, 3) == 0) {
@@ -98,25 +99,25 @@ static uint16_t find_physical_address(uint8_t *block, size_t len) {
     return addr;
   }
 
-  return 0x0000;
+  return CEC_PADDR_UNKNOWN;
 }
 
 static uint16_t get_physical_address(void) {
   uint8_t edid[EDID_I2C_READ_SIZE] = {0};
 
   if (read_edid_block(edid, EDID_I2C_READ_SIZE)) {
-    return 0x0000;
+    return CEC_PADDR_UNKNOWN;
   }
 
   if (memcmp(edid, header, 8)) {
     // not an EDID block
-    return 0x0000;
+    return CEC_PADDR_UNKNOWN;
   }
 
   cec_log_submitf(" EDID header" _LOG_BR);
   if (edid[126] == 0x00) {
     cec_log_submitf("Missing CTA extensions" _LOG_BR);
-    return 0x0000;
+    return CEC_PADDR_UNKNOWN;
   }
 
   uint8_t *cta = &edid[EDID_BLOCK_SIZE];
@@ -136,7 +137,7 @@ static uint16_t get_physical_address(void) {
       }
 
       uint16_t addr = find_physical_address(db, len);
-      if (addr != 0x0000) {
+      if (addr != CEC_PADDR_UNKNOWN) {
         return addr;
       }
 
@@ -144,12 +145,12 @@ static uint16_t get_physical_address(void) {
     }
   }
 
-  return 0x0000;
+  return CEC_PADDR_UNKNOWN;
 }
 
 uint16_t ddc_get_physical_address(void) {
   uint8_t zero = 0x00;
-  uint16_t address = 0x0000;
+  uint16_t address = CEC_PADDR_UNKNOWN;
 
   ddc_init();
 
@@ -159,7 +160,7 @@ uint16_t ddc_get_physical_address(void) {
   if (ret != 1) {
     cec_log_submitf("Failed to write DDC reset: %s" _LOG_BR,
                     ret == PICO_ERROR_TIMEOUT ? "timeout" : "generic");
-    return 0x0000;
+    return CEC_PADDR_UNKNOWN;
   }
 
   address = get_physical_address();

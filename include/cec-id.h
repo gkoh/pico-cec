@@ -1,6 +1,21 @@
 #ifndef CEC_ID_H
 #define CEC_ID_H
 
+/** Logical address of the TV. */
+#define CEC_LADDR_TV 0x00
+/** Logical address of an unregistered device, when used as initiator. */
+#define CEC_LADDR_UNREGISTERED 0x0f
+/** Broadcast logical address, when used as destination. */
+#define CEC_LADDR_BROADCAST 0x0f
+
+/**
+ * Unknown physical address.
+ *
+ * 0x0000 is the root (TV) physical address, which we never claim. Thus it is
+ * used to indicate no or an unknown physical address.
+ */
+#define CEC_PADDR_UNKNOWN 0x0000
+
 typedef enum {
   CEC_MENU_ACTIVATE = 0x00,
   CEC_MENU_DEACTIVATE = 0x01,

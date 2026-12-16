@@ -7,6 +7,7 @@
 #include "tusb.h"
 
 #include "cec-config.h"
+#include "cec-id.h"
 #include "cec-user.h"
 #include "nvs.h"
 
@@ -29,18 +30,18 @@ static const uint32_t default_edid_delay_ms = 5000;
  * Default physical address.
  *
  * 0x0000 is typically reserved for the television and we never claim it.
- * Thus, use 0x0000 to indicate "auto-query over HDMI-DCD".
+ * Thus, use CEC_PADDR_UNKNOWN to indicate "auto-query over HDMI-DCD".
  */
-static const uint16_t default_physical_addr = 0x0000;
+static const uint16_t default_physical_addr = CEC_PADDR_UNKNOWN;
 
 /**
  * Default logical address.
  *
  * Valid values are 0x00 through to 0x0f.
- * 0x00 is the TV, 0x0f is unregistered, both are treated as 'auto-allocate'.
+ * CEC_LADDR_TV and CEC_LADDR_UNREGISTERED are treated as 'auto-allocate'.
  * Anything else is treated as 'hardcoded'.
  */
-static const uint8_t default_logical_addr = 0x0f;
+static const uint8_t default_logical_addr = CEC_LADDR_UNREGISTERED;
 
 /**
  * Default device type.
