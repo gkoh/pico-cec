@@ -5,6 +5,7 @@
 #include "pico/stdlib.h"
 
 #include "cec-frame.h"
+#include "cec-id.h"
 #include "cec-log.h"
 
 TaskHandle_t xCECTask;
@@ -109,7 +110,7 @@ static void frame_rx_isr(uint gpio, uint32_t events) {
       rx_frame.start = time_us_64();
       // send ack by changing ack from 1 to 0
       uint8_t tgt_addr = rx_frame.message->data[0] & 0x0f;
-      if ((tgt_addr != 0x0f) && (tgt_addr == rx_frame.address)) {
+      if ((tgt_addr != CEC_LADDR_BROADCAST) && (tgt_addr == rx_frame.address)) {
         rx_frame.state = CEC_FRAME_STATE_ACK_END;
         gpio_set_dir(CEC_PIN, GPIO_OUT);  // pull low, then schedule pull high
         add_alarm_at(from_us_since_boot(rx_frame.start + 1500), ack_high, NULL, true);

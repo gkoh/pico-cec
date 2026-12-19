@@ -68,4 +68,13 @@ void cec_config_set_user_keymap(cec_config_t *config, uint8_t cec, uint8_t hid);
 
 void cec_config_complete(cec_config_t *config);
 
+/** Load the global configuration from NVS. Call before starting any task. */
+void cec_config_init(void);
+
+/** Read-only access to the global configuration. */
+const cec_config_t *cec_config_get(void);
+
+/** Replace the global configuration. Must only be called from task context. */
+void cec_config_commit(const cec_config_t *config);
+
 #endif
